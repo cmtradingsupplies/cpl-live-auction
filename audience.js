@@ -1,0 +1,13 @@
+'use strict';
+let previousRound,previousStatus;
+function air(){let {player:p,round:r,teams,lot}=S,b=r?.bids.at(-1),t=teams.find(x=>x.id===b?.team);
+ const strike=r?.status==='sold'&&previousStatus==='live'&&previousRound===r.id;
+ previousRound=r?.id;previousStatus=r?.status;
+ const seal=r?.status==='sold'&&t?'<div class="saleSeal '+(strike?'stampIn':'')+'" style="--team:'+t.color+'"><strong>SOLD</strong><span>TO '+esc(t.name)+'</span></div>':'';
+ const hammer=strike?'<div class="hammerStrike" aria-hidden="true">'+ic('gavel',80)+'</div>':'';
+ $('#screen').innerHTML='<div class="airTop"><div class="brand">'+headerBrand(S)+'</div><div class="airFlag"><b class="dot"></b> LIVE AUCTION</div></div>'+
+ (p?'<div class="airHero"><div class="airPhoto">'+portrait(p)+seal+hammer+'</div><div class="airProfile"><div class="eyebrow"><span class="goldline"></span>LOT '+String(lot).padStart(2,'0')+' &nbsp; / &nbsp; '+esc(p.id)+'</div><h1>'+esc(p.name)+'</h1><div class="airRole">'+esc(p.role)+' · Age '+p.age+'</div><p>'+esc(p.batting)+' bat · '+esc(p.bowling)+'</p><div class="airStats"><span><small>BATTING</small>'+esc(p.batStats||'—')+'</span><span><small>BOWLING</small>'+esc(p.bowlStats||'—')+'</span></div><p class="airBio">'+esc(p.bio)+'</p></div><div class="airBid"><div class="eyebrow">'+(r.status==='sold'?'WINNING BID':'CURRENT BID')+'</div><strong>'+qty(b?.amount??'0')+'</strong><h2>'+esc(t?.name||'Awaiting first bid')+'</h2><div class="airBase"><span>BASE PRICE</span><b>'+qty(r.base)+'</b></div><div class="verdict '+r.status+'">'+(r.status==='live'?'Bidding open':r.status.toUpperCase())+'</div></div></div>':'<div class="standby"><div class="eyebrow">CPL AUCTION ROOM</div><h1>Awaiting the next player</h1></div>')+
+ '<div class="airTeams">'+teams.map(x=>'<div class="airTeam '+(x.id===t?.id?'ahead':'')+(r?.status==='sold'&&x.id===t?.id?' won':'')+'" style="--team:'+x.color+'"><div>'+mark(x)+'<b>'+esc(x.name)+'</b></div><strong>'+qty(x.purse-x.spent)+'</strong><small>Remaining purse · '+x.count+'/'+x.limit+' players</small></div>').join('')+'</div><div class="airTape"><b>BID HISTORY</b>'+((r?.bids||[]).slice(-3).reverse().map(x=>'<span>'+esc(teams.find(t=>t.id===x.team).name)+' <strong>'+qty(x.amount)+'</strong></span>').join('')||'<span>Awaiting bids</span>')+'</div>';
+ requestAnimationFrame(()=>{for(let el of document.querySelectorAll('.airProfile,.airBid,.airTeam')){let size=parseFloat(getComputedStyle(el).fontSize);while((el.scrollHeight>el.clientHeight+1||el.scrollWidth>el.clientWidth+1)&&size>6){size-=1;el.style.fontSize=size+'px'}}})
+}
+connect('/broadcast',air);
