@@ -50,3 +50,6 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 [data-layout="stadium"] .airTop .brand{gap:1.1cqw}
 [data-layout="stadium"] .airTop .headerName{font-size:2.3cqw;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 [data-layout="stadium"] .airTape span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.airFlag .airTeamPage{margin-left:1.2cqw;color:#f7d982;font-size:.88em}
+.airEmpty{grid-column:1/-1;display:grid;place-items:center;color:#c7d0dc;font-size:1.3cqw}

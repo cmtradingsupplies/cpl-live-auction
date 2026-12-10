@@ -5,7 +5,7 @@ const ic=(k,size=18)=>'<svg aria-hidden="true" width="'+size+'" height="'+size+'
 const fmt=n=>Number(n).toLocaleString('en-IN');
 const qty=(n)=>fmt(n)+' <small>PTS</small>';
 const bids=r=>(r?.bids||[]).filter(b=>!b.undone);
-const mark=t=>t.logo?'<img class="emblem" alt="" '+imageAttr(t.logo)+'>':'<span class="emblem crest">'+ic(({t1:'bird',t2:'crown',t3:'dog',t4:'flame'})[t.id],28)+'</span>';
+const mark=t=>t.logo?'<img class="emblem" alt="" '+imageAttr(t.logo)+'>':'<span class="emblem crest">'+ic(({t1:'bird',t2:'crown',t3:'dog',t4:'flame'})[t.id]||'shield',28)+'</span>';
 const portrait=p=>p.photo?'<img '+imageAttr(p.photo)+' alt="'+esc(p.name)+'">':'<span class="initials">'+esc(p.name.split(/\s+/).map(n=>n[0]).slice(0,2).join(''))+'</span>';
 const clockTime=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 let S,revision=0,online=false;

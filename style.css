@@ -42,3 +42,11 @@ form[data-submit="reset"] input:focus{border-color:#f4c45c}
  body:not(.broadcast) .teamgrid{grid-template-columns:1fr}
  body:not(.broadcast) .top .brand span{display:none}
 }
+
+/* Category filters stay tappable on the operator phone and in the queue. */
+.rosterFilters{flex-wrap:wrap;align-items:end;row-gap:8px;margin-block:14px}
+.rosterFilters label{min-width:0;display:grid;gap:4px;color:#c8d2df;font-size:12px}
+.rosterFilters label select{width:100%}
+.rosterFilters input{flex:1 1 180px}
+.rosterFilters + .queue{margin-top:8px}
+@media(max-width:620px){.rosterFilters{display:grid;grid-template-columns:1fr}.rosterFilters :is(input,select){min-width:0;width:100%}}

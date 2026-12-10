@@ -1,6 +1,19 @@
 'use strict';
 const pages={'Live auction':'radio','Players':'users','Teams':'shield','Results':'trophy','Settings & backup':'settings'};
 let page='Live auction',busy=false,query='',roleFilter='',timer,formRev=0;
+let registryCategory='', queueCategory='', queueSearch='', queueRole='';
+const categories=new Map([[200000,'A'],[150000,'B'],[100000,'C'],[50000,'D'],[30000,'E']]);
+const categoryOf=p=>categories.get(p.base)||'Other';
+const playerRoles=['Batter','Bowler','All-rounder','Wicketkeeper'];
+const playerUsed=id=>S.historyLocks?.players.includes(id)||S.rounds.some(r=>r.player===id);
+const teamUsed=id=>S.historyLocks?.teams.includes(id)||S.rounds.some(r=>r.bids.some(b=>b.team===id));
+function filterPool(q,role){const needle=q.trim().toLowerCase();return S.players.filter(p=>(!role||p.role===role)&&p.name.toLowerCase().includes(needle))}
+function filterBar(prefix,q,role,category,pool){
+ const counts=p=>pool.filter(x=>categoryOf(x)===p).length;
+ const categoriesHTML=opt('','All categories ('+pool.length+')',category)+[...categories].map(([price,key])=>opt(key,key+' · '+fmt(price)+' PTS ('+counts(key)+')',category)).join('')+opt('Other','Other base prices ('+counts('Other')+')',category);
+ const [searchId,roleId,catId]=prefix==='queue'?['queueSearch','queueRole','queueCategory']:['search','roleFilter','registryCategory'];
+ return '<div class="filters rosterFilters"><input id="'+searchId+'" value="'+esc(q)+'" aria-label="Search players" placeholder="Search by player name"><select id="'+roleId+'" aria-label="Filter by role">'+opt('','All roles',role)+playerRoles.map(v=>opt(v,v,role)).join('')+'</select><label>Base-price category <select id="'+catId+'">'+categoriesHTML+'</select></label></div>';
+}
 const modal=$('#modal'),main=$('#main');
 const btn=(label,action,cls='',extra='')=>'<button class="'+cls+'" data-action="'+action+'" '+extra+'>'+label+'</button>';
 const opt=(v,label=v,sel='')=>'<option value="'+esc(v)+'" '+(v===sel?'selected':'')+'>'+esc(label)+'</option>';
@@ -59,16 +72,26 @@ function live(){
  return '<div class="lothead"><span class="sectioncap">PLAYER SPOTLIGHT</span><span class="lotnum">LOT '+String(S.rounds.length).padStart(2,'0')+'</span></div>'+profile+'<div class="lotcontrols"><div>'+btn(ic('users')+'Player queue','choose')+'</div><div>'+controls+'</div></div><div class="sectionhead"><div><div class="eyebrow"><span class="goldline"></span>PADDLE CONTROL</div><h2>Bidding floor</h2></div>'+btn(ic('square-pen')+'Manual bid','manual','',!isLive?'disabled':'')+'</div><div class="teamgrid">'+cards+'</div><div class="sectionhead"><h2>Recent bids</h2><span class="muted">Current lot</span></div>'+bidHistory(r)
 }
 function bidHistory(r){return r?.bids.length?table(['Time','Team','Bid','Status'],r.bids.slice().reverse().map(b=>[clockTime(b.time),esc(teamBy(b.team).name),qty(b.amount),b.undone?'Undone':'Registered'])):'<div class="empty compact">'+ic('history')+' Waiting for the first bid</div>'}
-function playersView(){let rows=S.players.filter(p=>(!roleFilter||p.role===roleFilter)&&p.name.toLowerCase().includes(query.toLowerCase())).map(p=>[esc(p.id),'<strong>'+esc(p.name)+'</strong>',esc(p.role),qty(p.base),esc(stateOf(p.id)),btn(ic('pencil',15),'edit','','data-id="'+esc(p.id)+'" aria-label="Edit '+esc(p.name)+'"')]);
- $('#content').innerHTML='<div class="toolbar">'+btn(ic('plus')+'Add player','add','gold')+btn(ic('upload')+'Import','import')+btn(ic('download')+'Export','expPlayers')+'</div><div class="filters"><input id="search" value="'+esc(query)+'" aria-label="Search players" placeholder="Search by player name"><select id="roleFilter" aria-label="Filter by role">'+opt('','All roles')+['Batter','Bowler','All-rounder','Wicketkeeper'].map(v=>opt(v,v,roleFilter)).join('')+'</select></div>'+table(['Player ID','Name','Role','Base price','Status','Edit'],rows)}
-function teamsView(){return '<div class="teamgrid">'+S.teams.map(t=>{let rows=saleRows(t);return '<article class="panel teamreport" style="--team:'+t.color+'"><div class="teamtop">'+mark(t)+'<h2>'+esc(t.name)+'</h2></div><p>Starting purse <b>'+qty(t.purse)+'</b> · Spent <b>'+qty(used(t))+'</b></p><h3>'+qty(t.purse-used(t))+' remaining</h3><p>'+rows.length+' purchased / '+t.limit+' squad limit · '+(t.limit-rows.length)+' slots open</p>'+table(['Player','Price'],rows.map(r=>[esc(playerBy(r.player).name),qty(bids(r).at(-1).amount)]))+btn(ic('pencil')+'Edit team','team','','data-id="'+t.id+'"')+'</article>'}).join('')+'</div>'}
+function playersView(){
+ const pool=filterPool(query,roleFilter),visible=pool.filter(p=>!registryCategory||categoryOf(p)===registryCategory);
+ const rows=visible.map(p=>[esc(p.id),'<strong>'+esc(p.name)+'</strong>',esc(p.role),categoryOf(p),qty(p.base),esc(stateOf(p.id)),btn(ic('pencil',15)+'Edit','edit','','data-id="'+esc(p.id)+'" aria-label="Edit '+esc(p.name)+'"')+' '+btn('Delete player','delete','danger','data-id="'+esc(p.id)+'" aria-label="Delete player '+esc(p.name)+'" '+(playerUsed(p.id)?'disabled title="This player has appeared in an auction round"':''))]);
+ $('#content').innerHTML='<div class="toolbar">'+btn(ic('plus')+'Add player','add','gold')+btn(ic('upload')+'Import','import')+btn(ic('download')+'Export','expPlayers')+'</div>'+
+ filterBar('registry',query,roleFilter,registryCategory,pool)+(rows.length?table(['Player ID','Name','Role','Category','Base price','Status','Actions'],rows):'<div class="empty compact">No players match these filters.</div>');
+}
+function teamsView(){return '<div class="toolbar">'+btn(ic('plus')+'Add team','addTeam','gold')+'</div>'+(S.teams.length?'':'<p class="empty compact">No teams registered yet.</p>')+'<div class="teamgrid">'+S.teams.map(t=>{let rows=saleRows(t);return '<article class="panel teamreport" style="--team:'+t.color+'"><div class="teamtop">'+mark(t)+'<h2>'+esc(t.name)+'</h2></div><p>Starting purse <b>'+qty(t.purse)+'</b> · Spent <b>'+qty(used(t))+'</b></p><h3>'+qty(t.purse-used(t))+' remaining</h3><p>'+rows.length+' purchased / '+t.limit+' squad limit · '+(t.limit-rows.length)+' slots open</p>'+table(['Player','Price'],rows.map(r=>[esc(playerBy(r.player).name),qty(bids(r).at(-1).amount)]))+'<div class="toolbar">'+btn(ic('pencil')+'Edit team','team','','data-id="'+esc(t.id)+'"')+btn('Delete team','deleteTeam','danger','data-id="'+esc(t.id)+'" '+(teamUsed(t.id)?'disabled title="This team has bidding history"':''))+'</div>'+'</article>'}).join('')+'</div>'}
 function resultsView(){return '<div class="toolbar">'+btn(ic('download')+'Results','expResults')+btn(ic('download')+'Squads','expSquads')+btn(ic('download')+'Bid history','expHistory')+'</div>'+table(['Team','Purchased','Spent','Remaining'],S.teams.map(t=>[esc(t.name),saleRows(t).length,qty(used(t)),qty(t.purse-used(t))]))+'<h2 class="space">Lot results</h2>'+table(['Lot','Player','Status','Winning team','Price'],resultRows().slice(1).map(row=>row.map(esc)))+'<h2 class="space">Team squads</h2>'+table(['Team','Player ID','Player','Price'],squadRows().slice(1).map(r=>r.map(esc)))+'<h2 class="space">Complete bidding history</h2>'+table(historyRows()[0],historyRows().slice(1).reverse().map(r=>r.map(esc)))}
 function resultRows(){return [['Lot','Player','Status','Winning team','Final bid (PTS)'],...S.rounds.map((r,i)=>{let b=r.status==='sold'&&bids(r).at(-1);return [i+1,playerBy(r.player).name,r.status,b?teamBy(b.team).name:'',b?b.amount:'']})]}
 function squadRows(){return [['Team','Player ID','Player','Price (PTS)'],...S.teams.flatMap(t=>saleRows(t).map(r=>[t.name,r.player,playerBy(r.player).name,bids(r).at(-1).amount]))]}
 function historyRows(){return [['Lot','Player','Time','Team','Bid (PTS)','Status'],...S.rounds.flatMap((r,i)=>r.bids.map(b=>[i+1,playerBy(r.player).name,new Date(b.time).toISOString(),teamBy(b.team).name,b.amount,b.undone?'Undone':'Registered']))]}
 function settingsView(){return '<section class="panel"><h2>Auction settings</h2><p>Bid steps: <b>+'+S.increment+'</b> until 100 PTS, <b>+'+(S.middleStep??20)+'</b> until 500 PTS, then <b>+'+(S.upperStep??25)+'</b>. A lot keeps its steps once bidding has started.</p>'+btn('Edit increment','settings')+'</section><section class="panel"><h2>Backup & recovery</h2><p>Download all teams, players, photographs, lots and bids in one JSON file.</p><div class="toolbar"><a class="button" href="#" data-backup>'+ic('download')+'Back up auction</a>'+btn(ic('upload')+'Restore backup','restore')+'</div></section><section class="panel"><h2>Reset auction</h2><p>Clear all rounds and purchases. Keep registered players, teams and configuration.</p>'+btn('Reset auction','reset','danger')+'</section>'}
-function choose(){let active=round()?.status==='live';show('Player queue','<div class="queue">'+S.players.map(p=>{let st=stateOf(p.id);return '<div><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.id)+' · '+esc(p.role)+' · '+qty(p.base)+'</small></span>'+btn(st==='available'?'Open lot':st==='unsold'?'Re-auction':st,'open','','data-id="'+esc(p.id)+'" '+(active||!['available','unsold'].includes(st)?'disabled':''))+'</div>'}).join('')+'</div>')}
-function playerForm(p){let locked=p&&S.rounds.some(r=>r.player===p.id);form(p?'Edit player':'Add player',field('Player ID',inp('id',p?.id,'text','required maxlength="40" '+(p?'readonly':'')))+field('Player name',inp('name',p?.name,'text','required maxlength="100"'))+field('Age',inp('age',p?.age||18,'number','min="1" max="110" required'))+field('Base price (PTS)',inp('base',p?.base||50,'number','min="1" required '+(locked?'readonly':'')))+field('Role',select('role',['Batter','Bowler','All-rounder','Wicketkeeper'],p?.role))+field('Batting style',select('batting',['Right-hand','Left-hand'],p?.batting))+field('Bowling style',select('bowling',['Right-arm leg-spin','Off-spin','Left-arm spin','Fast','Medium','Other'],p?.bowling))+field('Photograph',inp('image','','file','accept="image/jpeg,image/png,image/webp"'))+['batStats','bowlStats','bio'].map((k,i)=>field(['Batting statistics','Bowling statistics','Experience / description'][i],inp(k,p?.[k],'text','maxlength="'+(i===2?500:300)+'"'))).join('')+(p&&!locked?btn('Delete player','delete','danger','type="button" data-id="'+esc(p.id)+'"'):''),p?'edit':'add','Save player')}
+function choose(){
+ const active=round()?.status==='live',pool=filterPool(queueSearch,queueRole);
+ const visible=pool.filter(p=>!queueCategory||categoryOf(p)===queueCategory);
+ const rows=visible.map(p=>{const st=stateOf(p.id),c=categoryOf(p);
+  return '<div><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.id)+' · '+esc(p.role)+' · '+(c==='Other'?'Other base price':'Category '+c)+' · '+qty(p.base)+'</small></span>'+btn(st==='available'?'Open lot':st==='unsold'?'Re-auction':st,'open','','data-id="'+esc(p.id)+'" '+(active||!['available','unsold'].includes(st)?'disabled':''))+'</div>'}).join('');
+ show('Player queue',filterBar('queue',queueSearch,queueRole,queueCategory,pool)+'<div class="queue">'+(rows||'<p>No players match these filters.</p>')+'</div>');
+}
+function playerForm(p){let locked=p&&S.rounds.some(r=>r.player===p.id);form(p?'Edit player':'Add player',field('Player ID',inp('id',p?.id,'text','required maxlength="40" '+(p?'readonly':'')))+field('Player name',inp('name',p?.name,'text','required maxlength="100"'))+field('Age',inp('age',p?.age||18,'number','min="1" max="110" required'))+field('Base price (PTS)',inp('base',p?.base||50,'number','min="1" required '+(locked?'readonly':'')))+field('Role',select('role',['Batter','Bowler','All-rounder','Wicketkeeper'],p?.role))+field('Batting style',select('batting',['Right-hand','Left-hand'],p?.batting))+field('Bowling style',select('bowling',['Right-arm leg-spin','Off-spin','Left-arm spin','Fast','Medium','Other'],p?.bowling))+field('Photograph',inp('image','','file','accept="image/jpeg,image/png,image/webp"'))+['batStats','bowlStats','bio'].map((k,i)=>field(['Batting statistics','Bowling statistics','Experience / description'][i],inp(k,p?.[k],'text','maxlength="'+(i===2?500:300)+'"'))).join('')+(p&&!playerUsed(p.id)?btn('Delete player','delete','danger','type="button" data-id="'+esc(p.id)+'"'):''),p?'edit':'add','Save player')}
 function openBranding(){
  const name=field('Company or auction name',inp('name',S.sponsor||'','text','maxlength="64" placeholder="Name to show in the header"'));
  const logo=field('Company logo',inp('image','','file','accept="image/png,image/jpeg,image/webp"'));
@@ -78,8 +101,22 @@ function openBranding(){
 async function imageFile(file,keepAlpha=false){if(!file?.size)return '';if(file.size>20*1024*1024)throw Error('Choose an image under 20 MB');let bm=await createImageBitmap(file),scale=Math.min(1,(keepAlpha?640:900)/Math.max(bm.width,bm.height)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(bm.width*scale));c.height=Math.max(1,Math.round(bm.height*scale));let ctx=c.getContext('2d');if(!keepAlpha){ctx.fillStyle='#142235';ctx.fillRect(0,0,c.width,c.height)}ctx.drawImage(bm,0,0,c.width,c.height);bm.close();const mime=keepAlpha?'image/png':'image/jpeg';return (await post('/image',{mime,bytes:c.toDataURL(mime,.88).split(',')[1]})).url}
 let exportKind;
 function exportDialog(kind){exportKind=kind;show('Export '+({expPlayers:'players',expResults:'results',expSquads:'squads',expHistory:'bid history'}[kind]),'<div class="toolbar">'+btn('CSV file','csv')+btn('Excel workbook','xlsx','gold')+'</div>')}
-document.addEventListener('input',e=>{if(e.target.id==='search'){query=e.target.value;playersView();$('#search').focus();$('#search').setSelectionRange(query.length,query.length)}});
-document.addEventListener('change',e=>{if(e.target.id==='roleFilter'){roleFilter=e.target.value;playersView()}});
+document.addEventListener('input',e=>{
+ const id=e.target.id;
+ if(id!=='search'&&id!=='queueSearch')return;
+ const {value,selectionStart,selectionEnd}=e.target;
+ if(id==='search'){query=value;playersView()}else{queueSearch=value;choose()}
+ const input=$('#'+id);input.focus();input.setSelectionRange(selectionStart,selectionEnd);
+});
+document.addEventListener('change',e=>{
+ const {id,value}=e.target;
+ if(id==='roleFilter'){roleFilter=value;playersView()}
+ else if(id==='registryCategory'){registryCategory=value;playersView()}
+ else if(id==='queueRole'){queueRole=value;choose()}
+ else if(id==='queueCategory'){queueCategory=value;choose()}
+ else return;
+ $('#'+id).focus();
+});
 document.addEventListener('click',async e=>{
  let el=e.target.closest('[data-action]');if(!el||el.disabled||busy)return;let a=el.dataset.action,id=el.dataset.id;
  try{
@@ -90,8 +127,9 @@ document.addEventListener('click',async e=>{
  if(a==='sold'||a==='unsold'){let b=bids(round()).at(-1);form(a==='sold'?'Confirm sale':'Confirm unsold','<p class="wide">'+esc(playerBy(round().player).name)+(b?' to <strong>'+esc(teamBy(b.team).name)+'</strong> for '+qty(b.amount):' will return to the queue for possible re-auction.')+'</p>',a,a==='sold'?'Confirm sold':'Confirm unsold');return}
  if(a==='manual'){let options=S.teams.filter(t=>t.id!==bids(round()).at(-1)?.team&&saleRows(t).length<t.limit&&t.purse-used(t)>=next());if(!options.length)throw Error('No eligible teams');form('Manual bid',field('Bidding team','<select name="team">'+options.map(t=>opt(t.id,t.name)).join('')+'</select>')+field('Bid (PTS)',inp('amount',next(),'number','min="'+next()+'" step="1" required')),'manual','Register bid');return}
  if(a==='add'||a==='edit'){playerForm(a==='edit'?playerBy(id):null);return}
- if(a==='delete'){form('Delete player','<p class="wide">Remove '+esc(playerBy(id).name)+' from registration?</p>'+inp('id',id,'hidden'),'delete','Delete player');return}
- if(a==='team'){let t=teamBy(id);form('Edit team',inp('id',id,'hidden')+field('Team name',inp('name',t.name,'text','required maxlength="40"'))+field('Team colour',inp('color',t.color,'color'))+field('Starting purse',inp('purse',t.purse,'number','min="0" required'))+field('Squad limit',inp('limit',t.limit,'number','min="1" max="500" required'))+field('Team emblem',inp('image','','file','accept="image/*"')),'team','Save team');return}
+ if(a==='delete'){form('Delete player','<p class="wide">Remove '+esc(playerBy(id).name)+' from registration?</p>'+inp('id',id,'hidden'),'delete','Confirm delete player');return}
+ if(a==='deleteTeam'){const t=teamBy(id);if(!t||teamUsed(id))throw Error('Teams with bidding history cannot be deleted');form('Delete team','<p class="wide">Remove '+esc(t.name)+' from this auction?</p>'+inp('id',id,'hidden'),'deleteTeam','Confirm delete team');return}
+ if(a==='team'||a==='addTeam'){let t=teamBy(id)||{name:'',color:'#62bfe6',purse:10000000,limit:12};form(a==='team'?'Edit team':'Add team',inp('id',id,'hidden')+field('Team name',inp('name',t.name,'text','required maxlength="40"'))+field('Team colour',inp('color',t.color,'color'))+field('Starting purse',inp('purse',t.purse,'number','min="0" required'))+field('Squad limit',inp('limit',t.limit,'number','min="1" max="500" required'))+field('Team emblem',inp('image','','file','accept="image/*"')),a,'Save team');return}
  if(a==='sponsor'){openBranding();return}
  if(a==='settings'){form('Edit bid increment',field('Step up to 100 PTS',inp('increment',S.increment,'number','min="1" required'))+field('Step up to 500 PTS',inp('middleStep',S.middleStep??20,'number','min="1" required'))+field('Step above 500 PTS',inp('upperStep',S.upperStep??25,'number','min="1" required')),'settings','Save increment');return}
  if(a.startsWith('exp')){exportDialog(a);return}
@@ -104,12 +142,12 @@ document.addEventListener('click',async e=>{
 document.addEventListener('submit',async e=>{let f=e.target;if(!f.dataset.submit)return;e.preventDefault();if(f.dataset.wait)return;f.dataset.wait='1';let kind=f.dataset.submit,rev=formRev,d=Object.fromEntries(new FormData(f)),action={type:kind};
  try{
  if(kind==='add'||kind==='edit'){let photo=await imageFile(d.image)||playerBy(d.id)?.photo||'';delete d.image;let p={...d,age:Number(d.age),base:Number(d.base),photo};action=kind==='add'?{type:'players',rows:[p]}:{type:'edit',player:p}}
- if(kind==='team'){let logo=await imageFile(d.image)||teamBy(d.id).logo;delete d.image;action.team={...d,purse:Number(d.purse),limit:Number(d.limit),logo}}
+ if(kind==='team'||kind==='addTeam'){let logo=await imageFile(d.image,true)||teamBy(d.id)?.logo||'';delete d.image;action.team={...d,purse:Number(d.purse),limit:Number(d.limit),logo}}
  if(kind==='manual')action={type:'bid',team:d.team,amount:Number(d.amount)};
  if(kind==='sponsor'){action.name=d.name;action.logo=await imageFile(d.image,true)||(d.removeLogo?'':S.sponsorLogo||'')}
  if(kind==='settings')Object.assign(action,{increment:Number(d.increment),middleStep:Number(d.middleStep),upperStep:Number(d.upperStep)});
  if(kind==='import')action={type:'players',rows:await importPlayers(d.file)};
- if(kind==='delete')action.id=d.id;
+ if(kind==='delete'||kind==='deleteTeam')action.id=d.id;
  if(kind==='restore'){action.backup=JSON.parse(await d.file.text());action.confirm=d.confirm}
  if(kind==='reset'){action.confirm=d.confirm.toUpperCase()}
  if(await act(action,rev)){modal.close();toast('Saved online')}else if(revision!==rev)modal.close()
@@ -117,7 +155,7 @@ document.addEventListener('submit',async e=>{let f=e.target;if(!f.dataset.submit
 });
 document.addEventListener('input',e=>{
  let f=e.target.closest('dialog form');
- if(!f||!['edit','add','settings','team','sponsor'].includes(f.dataset.submit))return;
+ if(!f||!['edit','add','settings','team','addTeam','sponsor'].includes(f.dataset.submit))return;
  f.dataset.dirty='true';
  if(!f.querySelector('.unsaved')){
   let note=document.createElement('small');note.className='unsaved';note.setAttribute('role','status');note.textContent='Unsaved changes';

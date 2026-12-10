@@ -22,6 +22,29 @@
     return src ? '<img class="'+cls+'" src="'+escape(src)+'" alt="'+escape(name)+'">' : '';
   };
   let lastRev = -Infinity, previousStatus, previousLot, animationLot, animationUntil = 0;
+  let roster=[], teamPage=0, teamLeaderId, pageTimer, cards=[];
+  function drawTeams() {
+    const panel=screen.querySelector('.airTeams');
+    if (!panel) return;
+    const pages=Math.max(1,Math.ceil(cards.length/4));
+    teamPage=Math.min(teamPage,pages-1);
+    panel.innerHTML=cards.slice(teamPage*4,teamPage*4+4).join('')||
+      '<div class="airEmpty">No teams registered</div>';
+    const marker=screen.querySelector('.airTeamPage');
+    if(marker){
+      marker.hidden=pages===1;
+      marker.textContent='TEAMS '+(teamPage+1)+' / '+pages;
+    }
+    requestAnimationFrame(fit);
+  }
+  function pageTeams() {
+    clearInterval(pageTimer);
+    if(cards.length>4)pageTimer=setInterval(()=>{
+      if(document.hidden)return;
+      teamPage=(teamPage+1)%Math.ceil(cards.length/4);
+      drawTeams();
+    },8000);
+  }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
   function render(input) {
@@ -71,17 +94,27 @@
       '<div class="airBase"><span>BASE PRICE</span><b>'+qty(r.base)+'</b></div>'+
       '<div class="verdict '+status+'">'+(status==='live'?'Bidding open':status.toUpperCase())+'</div></div></div>'
       : '<div class="standby"><div class="eyebrow">CPL AUCTION ROOM</div><h1>Awaiting the next player</h1></div>';
-    const purseCards = teams.map(t => '<div class="airTeam'+(t.id===leader?.id?' ahead':'')+
+    const nextRoster=teams.map(t=>t.id);
+    const rosterChanged=nextRoster.join(',')!==roster.join(',');
+    if(rosterChanged)teamPage=0;
+    if(leader&&(teamLeaderId!==leader.id||rosterChanged||animate)){
+      teamPage=Math.floor(nextRoster.indexOf(leader.id)/4);
+    }
+    if(!leader&&teamLeaderId)teamPage=0;
+    teamLeaderId=leader?.id;
+    roster=nextRoster;
+    cards = teams.map(t => '<div class="airTeam'+(t.id===leader?.id?' ahead':'')+
       (status==='sold' && t.id===leader?.id?' won':'')+'" style="--team:'+color(t)+'"><div>'+
       (image(t.logo,'','emblem') || '<span class="emblem crest">'+crest(t)+'</span>')+'<b>'+escape(t.name)+'</b></div>'+
-      '<strong>'+qty(number(t.purse)-number(t.spent))+'</strong><small>Remaining purse · '+escape(t.count ?? 0)+'/'+escape(t.limit ?? '—')+' players</small></div>').join('');
+      '<strong>'+qty(number(t.purse)-number(t.spent))+'</strong><small>Remaining purse · '+escape(t.count ?? 0)+'/'+escape(t.limit ?? '—')+' players</small></div>');
     const history = bids.slice(-3).reverse().map(b =>
       '<span>'+escape(teamBy(b.team)?.name || 'Team')+' <strong>'+qty(b.amount)+'</strong></span>').join('');
     screen.innerHTML = '<header class="airTop"><div class="brand">'+brand+'</div><div class="airFlag"><b class="dot"></b> '+
-      (demo?'REHEARSAL · DEMO':'LIVE AUCTION')+'</div></header>'+hero+
-      '<section class="airTeams" aria-label="Team purses">'+purseCards+'</section><div class="airTape"><b>BID HISTORY</b>'+
+      (demo?'REHEARSAL · DEMO':'LIVE AUCTION')+' <small class="airTeamPage" hidden></small></div></header>'+hero+
+      '<section class="airTeams" aria-label="Team purses"></section><div class="airTape"><b>BID HISTORY</b>'+
       (history || '<span>Awaiting bids</span>')+'</div>';
-    requestAnimationFrame(fit);
+    drawTeams();
+    if(rosterChanged||animate)pageTeams();
   }
 
   function fit() {
