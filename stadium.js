@@ -89,8 +89,8 @@
     const teams = Array.isArray(state.teams) ? state.teams : [];
     const teamBy = id => teams.find(t => t.id === id);
     const bids = (Array.isArray(r?.bids) ? r.bids : []).filter(b => !b.undone);
-    const lead = bids.at(-1);
-    const status = ['live','sold','unsold'].includes(r?.status) ? r.status : '';
+    const lead = r?.status==='returned'?null:bids.at(-1);
+    const status = ['live','sold','unsold','returned'].includes(r?.status) ? r.status : '';
     const leader = teamBy(lead?.team);
     const lotKey = r ? String(r.id ?? lot) + '/' + String(p?.id ?? '') : null;
     const justSold = status === 'sold' && leader && previousStatus === 'live' && previousLot === lotKey;
@@ -123,9 +123,9 @@
       '<div class="airStats"><span><small>BATTING</small>'+escape(p.batStats || '—')+'</span><span><small>BOWLING</small>'+escape(p.bowlStats || '—')+'</span></div>'+
       (p.bio ? '<p class="airBio">'+escape(p.bio)+'</p>' : '')+'</div>'+
       '<div class="airBid"><div class="eyebrow">'+(status==='sold'?'WINNING BID':'CURRENT BID')+'</div>'+
-      '<strong>'+(lead ? qty(lead.amount) : '—')+'</strong><h2>'+escape(leader?.name || (status==='unsold'?'No bids received':'Awaiting first bid'))+'</h2>'+
+      '<strong>'+(lead ? qty(lead.amount) : '—')+'</strong><h2>'+escape(leader?.name || (status==='returned'?'Sale reversed':status==='unsold'?'No bids received':'Awaiting first bid'))+'</h2>'+
       '<div class="airBase"><span>BASE PRICE</span><b>'+qty(r.base)+'</b></div>'+
-      '<div class="verdict '+status+'">'+(status==='live'?'Bidding open':status.toUpperCase())+'</div></div></div>'
+      '<div class="verdict '+status+'">'+(status==='live'?'Bidding open':status==='returned'?'Returned to queue':status.toUpperCase())+'</div></div></div>'
       : '<div class="standby"><div class="eyebrow">CPL AUCTION ROOM</div><h1>Awaiting the next player</h1></div>';
     const nextRoster=teams.map(t=>t.id);
     const rosterChanged=nextRoster.join(',')!==roster.join(',');
