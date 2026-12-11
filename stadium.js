@@ -47,6 +47,36 @@
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
 
+  let party, partyTimer;
+  function clearParty() {
+    clearTimeout(partyTimer);
+    party?.remove();
+    party = undefined;
+  }
+  function celebrate(team) {
+    clearParty();
+    party = document.createElement('div');
+    party.className = 'saleParty'+(reduce.matches?' salePartyQuiet':'');
+    party.setAttribute('aria-hidden','true');
+    party.style.setProperty('--winner',color(team));
+    if(!reduce.matches) {
+      for(let i=0;i<64;i++){
+        const piece=document.createElement('i');
+        piece.style.setProperty('--x',((i*37)%101)+'%');
+        piece.style.setProperty('--y',((i*23)%97)+'%');
+        piece.style.setProperty('--drift',((i*13)%25-12)+'vw');
+        piece.style.setProperty('--delay',(500+(i*79)%600)+'ms');
+        piece.style.setProperty('--duration',(1500+(i*191)%900)+'ms');
+        piece.style.setProperty('--spin',((i*67)%720+180)+'deg');
+        piece.style.setProperty('--size',(5+i%11)+'px');
+        if(i%11===0)piece.className='partyBright';
+        party.appendChild(piece);
+      }
+    }
+    document.body.appendChild(party);
+    partyTimer=setTimeout(clearParty,reduce.matches?1500:3600);
+  }
+
   function render(input) {
     if (!input || typeof input !== 'object') return;
     const state = input.state || input;
@@ -63,7 +93,10 @@
     const status = ['live','sold','unsold'].includes(r?.status) ? r.status : '';
     const leader = teamBy(lead?.team);
     const lotKey = r ? String(r.id ?? lot) + '/' + String(p?.id ?? '') : null;
-    if (status === 'sold' && leader && previousStatus === 'live' && previousLot === lotKey && !reduce.matches) {
+    const justSold = status === 'sold' && leader && previousStatus === 'live' && previousLot === lotKey;
+    if(status!=='sold'||previousLot!==lotKey)clearParty();
+    if(justSold)celebrate(leader);
+    if (justSold && !reduce.matches) {
       animationLot = lotKey;
       animationUntil = performance.now() + 1500;
     }
@@ -104,9 +137,10 @@
     teamLeaderId=leader?.id;
     roster=nextRoster;
     cards = teams.map(t => '<div class="airTeam'+(t.id===leader?.id?' ahead':'')+
-      (status==='sold' && t.id===leader?.id?' won':'')+'" style="--team:'+color(t)+'"><div>'+
-      (image(t.logo,'','emblem') || '<span class="emblem crest">'+crest(t)+'</span>')+'<b>'+escape(t.name)+'</b></div>'+
-      '<strong>'+qty(number(t.purse)-number(t.spent))+'</strong><small>Remaining purse · '+escape(t.count ?? 0)+'/'+escape(t.limit ?? '—')+' players</small></div>');
+      (status==='sold' && t.id===leader?.id?' won':'')+'" style="--team:'+color(t)+'"><div class="airTeamBrand">'+
+      (image(t.logo,'','emblem') || '<span class="emblem crest">'+crest(t)+'</span>')+'</div>'+
+      '<b class="airTeamName">'+escape(t.name)+'</b><strong>'+qty(number(t.purse)-number(t.spent))+
+      '</strong><small>Remaining purse · '+escape(t.count ?? 0)+'/'+escape(t.limit ?? '—')+' players</small></div>');
     const history = bids.slice(-3).reverse().map(b =>
       '<span>'+escape(teamBy(b.team)?.name || 'Team')+' <strong>'+qty(b.amount)+'</strong></span>').join('');
     screen.innerHTML = '<header class="airTop"><div class="brand">'+brand+'</div><div class="airFlag"><b class="dot"></b> '+
