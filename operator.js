@@ -1,7 +1,7 @@
 'use strict';
 const pages={'Live auction':'radio','Players':'users','Teams':'shield','Results':'trophy','Settings & backup':'settings'};
 let page='Live auction',busy=false,query='',roleFilter='',timer,formRev=0;
-let registryCategory='', queueCategory='', queueSearch='', queueRole='';
+let registryCategory='', queueCategory='', queueSearch='', queueRole='', returnQuery='';
 const categories=new Map([[200000,'A'],[150000,'B'],[100000,'C'],[50000,'D'],[30000,'E']]);
 const categoryOf=p=>categories.get(p.base)||'Other';
 const playerRoles=['Batter','Bowler','All-rounder','Wicketkeeper','Wicketkeeper / Batter'];
@@ -52,7 +52,8 @@ function render(){
  $('#brandingControl').disabled=false;$('#headerBrand').innerHTML=headerBrand(S);
  $('#nav').innerHTML=Object.entries(pages).map(([name,icon])=>btn(ic(icon)+name,'page',name===page?'selected':'','data-page="'+name+'"')).join('');
  const count=S.rounds.filter(r=>r.status==='sold').length;
- let right=page==='Live auction'?'<span class="save">'+ic('circle-check',15)+' Saved online</span>'+btn('Reset auction','reset','danger'):'';
+ const returnButton=btn(ic('undo-2')+'Return sold player','returnPicker','danger');
+ const right='<div class="toolbar">'+returnButton+(page==='Live auction'?'<span class="save">'+ic('circle-check',15)+' Saved online</span>'+btn('Reset auction','reset','danger'):'')+'</div>';
  main.innerHTML='<div class="eyebrow"><span class="goldline"></span>AUCTION OPERATIONS</div><div class="titlebar"><h1>'+({Players:'Player registry',Teams:'Team management',Results:'Auction results'}[page]||page)+'</h1>'+right+'</div><div id="content"></div>';
  let c=$('#content');if(page==='Live auction')c.innerHTML=live();if(page==='Players')playersView();if(page==='Teams')c.innerHTML=teamsView();if(page==='Results')c.innerHTML=resultsView();if(page==='Settings & backup')c.innerHTML=settingsView();
  $('.sidefoot').innerHTML='<i></i> Local workspace<br><small>'+count+' sold / '+S.players.length+' registered</small>'
@@ -93,6 +94,16 @@ function choose(){
   return '<div><span><strong>'+esc(p.name)+'</strong><small>'+esc(p.id)+' · '+esc(p.role)+' · '+(c==='Other'?'Other base price':'Category '+c)+' · '+(p.base==null?'Set base price first':qty(p.base))+'</small></span>'+btn(st==='available'?'Open lot':['unsold','returned'].includes(st)?'Re-auction':st,'open','','data-id="'+esc(p.id)+'" '+(p.base==null||active||!['available','unsold','returned'].includes(st)?'disabled':''))+'</div>'}).join('');
  show('Player queue',filterBar('queue',queueSearch,queueRole,queueCategory,pool)+'<div class="queue">'+(rows||'<p>No players match these filters.</p>')+'</div>');
 }
+function returnPicker(){
+ const needle=returnQuery.trim().toLowerCase();
+ const sales=S.rounds.map((lot,i)=>({lot,number:i+1})).filter(({lot})=>lot.status==='sold').reverse();
+ const rows=sales.map(({lot,number})=>{
+  const player=playerBy(lot.player), bid=bids(lot).at(-1), team=bid&&teamBy(bid.team);
+  if(!player||!team||![player.name,player.id,team.name,'lot '+number].some(v=>String(v).toLowerCase().includes(needle)))return '';
+  return '<div><span><strong>'+esc(player.name)+'</strong><small>Lot '+number+' · '+esc(player.id)+' · '+esc(team.name)+' · '+qty(bid.amount)+'</small></span>'+btn('Select','undoSale','','data-id="'+esc(lot.id)+'" aria-label="Select '+esc(player.name)+' to return"')+'</div>';
+ }).join('');
+ show('Return sold player','<p>Choose any sold player. You’ll review the refund before confirming.</p>'+field('Search sold players',inp('returnQuery',returnQuery,'search','id="returnQuery" placeholder="Player name, ID or team"'))+'<div class="queue">'+(rows||'<p>'+(sales.length?'No sold players match your search.':'No sold players to return yet.')+'</p>')+'</div>');
+}
 function playerForm(p){let locked=p&&S.rounds.some(r=>r.player===p.id);form(p?'Edit player':'Add player',field('Player ID',inp('id',p?.id,'text','required maxlength="40" '+(p?'readonly':'')))+field('Player name',inp('name',p?.name,'text','required maxlength="100"'))+field('Age',inp('age',p?.age??'','number','min="1" max="110"'))+field('Base price (PTS)',inp('base',p?.base??'','number','min="1" '+(locked?'readonly':'')))+field('Role',select('role',playerRoles,p?.role))+field('Batting style',select('batting',['','Right-hand','Left-hand'],p?.batting))+field('Bowling style',select('bowling',['','Right-arm leg-spin','Off-spin','Left-arm spin','Fast','Medium','Other'],p?.bowling))+field('Photograph',inp('image','','file','accept="image/jpeg,image/png,image/webp"'))+['batStats','bowlStats','bio'].map((k,i)=>field(['Batting statistics','Bowling statistics','Experience / description'][i],inp(k,p?.[k],'text','maxlength="'+(i===2?500:300)+'"'))).join('')+(p&&!playerUsed(p.id)?btn('Delete player','delete','danger','type="button" data-id="'+esc(p.id)+'"'):''),p?'edit':'add','Save player')}
 function openBranding(){
  const name=field('Company or auction name',inp('name',S.sponsor||'','text','maxlength="64" placeholder="Name to show in the header"'));
@@ -105,9 +116,9 @@ let exportKind;
 function exportDialog(kind){exportKind=kind;show('Export '+({expPlayers:'players',expResults:'results',expSquads:'squads',expHistory:'bid history'}[kind]),'<div class="toolbar">'+btn('CSV file','csv')+btn('Excel workbook','xlsx','gold')+'</div>')}
 document.addEventListener('input',e=>{
  const id=e.target.id;
- if(id!=='search'&&id!=='queueSearch')return;
+ if(id!=='search'&&id!=='queueSearch'&&id!=='returnQuery')return;
  const {value,selectionStart,selectionEnd}=e.target;
- if(id==='search'){query=value;playersView()}else{queueSearch=value;choose()}
+ if(id==='search'){query=value;playersView()}else if(id==='returnQuery'){returnQuery=value;returnPicker()}else{queueSearch=value;choose()}
  const input=$('#'+id);input.focus();input.setSelectionRange(selectionStart,selectionEnd);
 });
 document.addEventListener('change',e=>{
@@ -124,6 +135,7 @@ document.addEventListener('click',async e=>{
  try{
  if(a==='page'){page=el.dataset.page;render();window.scrollTo(0,0);return}
  if(a==='close'){modal.close();return}if(a==='choose'){choose();return}
+ if(a==='returnPicker'){returnQuery='';returnPicker();return}
  if(a==='open'){if(await act({type:a,id},formRev))modal.close();return}
  if(a==='bid'||a==='undo'){await act({type:a,team:id});return}
  if(a==='sold'||a==='unsold'){let b=bids(round()).at(-1);form(a==='sold'?'Confirm sale':'Confirm unsold','<p class="wide">'+esc(playerBy(round().player).name)+(b?' to <strong>'+esc(teamBy(b.team).name)+'</strong> for '+qty(b.amount):' will return to the queue for possible re-auction.')+'</p>',a,a==='sold'?'Confirm sold':'Confirm unsold');return}
