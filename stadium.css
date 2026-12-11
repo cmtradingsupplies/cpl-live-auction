@@ -34,16 +34,16 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 @keyframes impactGlow{0%,56%,100%{opacity:0}62%{opacity:.8}}
 @keyframes sealSmash{0%,43%{opacity:0;transform:translateX(-110%) rotate(-18deg) scale(1.6)}58%{opacity:1;transform:translateX(1%) rotate(-8deg) scale(.94)}75%,100%{opacity:1;transform:rotate(-7deg) scale(1)}}
 @media(prefers-reduced-motion:reduce){.saleImpact,.hammerStrike{display:none}.stampIn{animation:none!important}}
-/* Stadium Spotlight: broad portrait and floodlit green backdrop. */
-#screen[data-layout="stadium"]{background:radial-gradient(ellipse at 35% -25%,#41765d,#143c34 55%,#0a201d);--gold:#f7d982;grid-template-rows:11% 57% 24% 8%}
-[data-layout="stadium"] .airTop{background:#102923;border-bottom:.28cqw solid #b29c56}
+/* Stadium Spotlight: broad portrait and royal blue backdrop. */
+#screen[data-layout="stadium"]{background:radial-gradient(ellipse at 35% -25%,#4169e1,#1c358d 55%,#101b49);--gold:#f7d982;grid-template-rows:11% 57% 24% 8%}
+[data-layout="stadium"] .airTop{background:#142662;border-bottom:.28cqw solid #b29c56}
 [data-layout="stadium"] .airHero{grid-template-columns:36% 36% 28%}
 [data-layout="stadium"] .airPhoto{clip-path:polygon(0 0,100% 0,93% 100%,0 100%)}
-[data-layout="stadium"] .airBid{background:linear-gradient(160deg,#f4dc97,#e1ba63);color:#172c26;border:0;margin:1.5cqw 1.7cqw 1.5cqw 0;border-radius:.5cqw}
-[data-layout="stadium"] .airBid :is(.eyebrow,strong,.verdict){color:#213d32}
-[data-layout="stadium"] .airBase{background:#243c30;color:white}
-[data-layout="stadium"] .airTeam{border-radius:0;background:linear-gradient(120deg,#193c34,#10251f);border-color:var(--team)}
-[data-layout="stadium"] .airTape{background:#071a16}
+[data-layout="stadium"] .airBid{background:linear-gradient(160deg,#f4dc97,#e1ba63);color:#16254d;border:0;margin:1.5cqw 1.7cqw 1.5cqw 0;border-radius:.5cqw}
+[data-layout="stadium"] .airBid :is(.eyebrow,strong,.verdict){color:#16254d}
+[data-layout="stadium"] .airBase{background:#233c91;color:white}
+[data-layout="stadium"] .airTeam{border-radius:0;background:linear-gradient(120deg,#2648aa,#16275b);border-color:var(--team)}
+[data-layout="stadium"] .airTape{background:#0b1539}
 
 /* Keep the rotated seal inside the angled edge of this portrait. */
 [data-layout="stadium"] .airPhoto .saleSeal{left:5%;width:83%}
