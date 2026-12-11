@@ -24,5 +24,5 @@ async function readBook(file){
  return nodes(doc,'row').map(r=>{let row=[];for(let c of nodes(r,'c')){let ref=c.getAttribute('r')||'',letters=ref.match(/^[A-Z]+/)?.[0];if(!letters)continue;let j=[...letters].reduce((n,l)=>n*26+l.charCodeAt(0)-64,0)-1;let v=nodes(c,'v')[0]?.textContent||'';row[j]=c.getAttribute('t')==='s'?shared[Number(v)]:c.getAttribute('t')==='inlineStr'?value(c):v}return row}).filter(r=>r.some(v=>String(v??'').trim()))}
 async function importPlayers(file){if(!file||file.size>12*1024*1024)throw Error('Choose a CSV or XLSX under 12 MB');
  let rows=file.name.toLowerCase().endsWith('.xlsx')?await readBook(file):parseCSV(await file.text());if(!rows.length)throw Error('Empty player file');let headers=rows.shift().map(h=>String(h).trim());for(let k of playerColumns.slice(0,7))if(!headers.includes(k))throw Error('Missing column: '+k);
- return rows.map(r=>Object.fromEntries(playerColumns.map(k=>{let v=r[headers.indexOf(k)]??'';return [k,k==='base'||k==='age'?Number(v):String(v)]})))}
+ return rows.map(r=>Object.fromEntries(playerColumns.map(k=>{let v=r[headers.indexOf(k)]??'';return [k,k==='base'||k==='age'?(String(v).trim()?Number(v):null):String(v)]})))}
 
