@@ -53,3 +53,21 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 
 .airFlag .airTeamPage{margin-left:1.2cqw;color:#f7d982;font-size:.88em}
 .airEmpty{grid-column:1/-1;display:grid;place-items:center;color:#c7d0dc;font-size:1.3cqw}
+
+/* Projector team cards: quarter-width badge, a compact name band, then purse. */
+.airTeams .airTeam{display:grid;grid-template-columns:25% minmax(0,1fr);grid-template-rows:minmax(16.67%,auto) minmax(0,1fr) auto;align-content:center;align-items:center;column-gap:.65cqw;padding:.65cqw .9cqw}
+.airTeam .airTeamBrand{grid-area:1/1/4/2;display:grid;place-items:center;width:100%;aspect-ratio:1;min-width:0;max-height:100%}
+.airTeam .airTeamBrand .emblem{display:grid;place-items:center;width:100%;height:100%;object-fit:contain}
+.airTeam .airTeamBrand svg{width:65%;height:65%}
+.airTeam .airTeamName{grid-area:1/2/2/3;min-width:0;line-height:1.09;overflow-wrap:anywhere}
+.airTeam>strong{grid-area:2/2/3/3;line-height:1;white-space:nowrap}
+.airTeam>small{grid-area:3/2/4/3;line-height:1.15}
+.saleParty{position:fixed;inset:0;z-index:20;overflow:hidden;pointer-events:none;isolation:isolate;background:radial-gradient(ellipse at 50% 48%,transparent 18%,color-mix(in srgb,var(--winner) 32%,transparent) 100%);animation:partyGlow 3.5s ease-out both}
+.saleParty i{position:absolute;left:var(--x);top:var(--y);width:var(--size);height:calc(var(--size)*.58);border-radius:2px;background:color-mix(in srgb,var(--winner) 86%,#fff);box-shadow:0 0 8px color-mix(in srgb,var(--winner) 50%,transparent);opacity:0;animation:partyFlight var(--duration) var(--delay) ease-out both}
+.saleParty i:nth-child(3n){border-radius:50%;height:var(--size)}
+.saleParty i:nth-child(5n){background:var(--winner)}
+.saleParty i.partyBright{background:#fff4bd}
+.salePartyQuiet{animation:none;opacity:.7}
+@keyframes partyGlow{0%,9%,100%{opacity:0}27%,53%{opacity:1}}
+@keyframes partyFlight{0%{transform:translate(-2vw,-12vh) scale(.4);opacity:0}12%{opacity:.88}75%{opacity:.82}100%{transform:translate(var(--drift),28vh) rotate(var(--spin));opacity:0}}
+@media(prefers-reduced-motion:reduce){.saleParty i{display:none}}
