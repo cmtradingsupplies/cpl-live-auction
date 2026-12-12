@@ -81,7 +81,7 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 .airRole { font-size: 1.43em; font-weight: 700; }
 .airStats { margin-block: .45em; padding-block: .4em; gap: .24em; }
 .airStats small { font-size: .92em; font-weight: 700; min-width: 5.8em; letter-spacing: .065em; color: #d1dceb; }
-.airBio { font-size: .98em; }
+.airProfile .airBio { font-size: 1.1em; font-weight: 700; color: #edf4ff; }
 .airBase { gap: .45em; padding-inline: .62em; }
 .airBase span { font-size: 1em; line-height: 1.12; letter-spacing: .04em; }
 .airBase small { font-size: .53em; }
