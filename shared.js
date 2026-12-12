@@ -8,26 +8,45 @@ const bids=r=>(r?.bids||[]).filter(b=>!b.undone);
 const mark=t=>t.logo?'<img class="emblem" alt="" '+imageAttr(t.logo)+'>':'<span class="emblem crest">'+ic(({t1:'bird',t2:'crown',t3:'dog',t4:'flame'})[t.id]||'shield',28)+'</span>';
 const portrait=p=>p.photo?'<img '+imageAttr(p.photo)+' alt="'+esc(p.name)+'">':'<span class="initials">'+esc(p.name.split(/\s+/).map(n=>n[0]).slice(0,2).join(''))+'</span>';
 const clockTime=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
-let S,revision=0,online=false;
-function connection(ok){online=ok;let el=$('#connection');el.classList.toggle('offline',!ok);el.textContent=ok?'System online':'Connection lost · bidding paused';if(document.body.classList.contains('broadcast')){el.hidden=ok;el.textContent='SIGNAL LOST · LAST SAVED STATE'}}
+let S,revision=0,online=false,connectionKnown=false;
+function connection(ok){
+ if(connectionKnown&&online===ok)return;
+ connectionKnown=true;online=ok;
+ const el=$('#connection');
+ el.classList.toggle('offline',!ok);
+ if(isAudience){el.hidden=ok;el.textContent=S?'SIGNAL LOST · LAST SAVED STATE':'Connecting…'}
+ else el.textContent=ok?'System online':'Connection lost · actions paused';
+}
 function acceptSnapshot(snap,render){
+ if(!Number.isSafeInteger(snap?.rev)||snap.rev<0||!snap.state||typeof snap.state!=='object'||Array.isArray(snap.state))throw Error('Invalid auction update');
  if(snap.rev<revision)return;
- let changed=snap.rev!==revision||!online;connection(true);
+ const changed=!S||snap.rev!==revision;
+ connection(true);
  if(changed){revision=snap.rev;S=snap.state;render()}
 }
 function connect(path,render){
- let running=false,halt=false;
- async function sync(){
-  if(running||halt)return;running=true;
-  try{
-   let r=await apiFetch(path,{signal:AbortSignal.timeout(6000)});
-   if(r.status===401||r.status===404){halt=true;throw Error(r.status===401?'Open your private operator link to control this auction.':'This auction room was not found. Check the link.')}
-   if(!r.ok)throw Error('Connection lost');
-   acceptSnapshot(await r.json(),render);
-  }catch(e){
-   connection(false);
-   if(!S){const el=isAudience?$('#screen'):$('#main');if(el)el.textContent=halt?e.message:'Connecting to the live auction…'}
-  }finally{running=false}
+ let inFlight,halt=false;
+ function sync(){
+  if(inFlight||halt)return inFlight;
+  const startingRevision=revision;
+  inFlight=(async()=>{
+   try{
+    const r=await apiFetch(path,{signal:AbortSignal.timeout(6000)});
+    if(r.status===401||r.status===404){
+     if(revision>startingRevision)return;
+     halt=true;
+     throw Error(r.status===401?'Open your private operator link to control this auction.':'This auction room was not found. Check the link.');
+    }
+    if(!r.ok)throw Error('Connection lost');
+    acceptSnapshot(await r.json(),render);
+   }catch(e){
+    // An older read timing out must not override a successful newer save.
+    if(revision>startingRevision&&!halt)return;
+    connection(false);
+    if(!S){const el=isAudience?$('#screen'):$('#main');if(el)el.textContent=halt?e.message:'Connecting to the live auction…'}
+   }
+  })().finally(()=>{inFlight=undefined});
+  return inFlight;
  }
  if(!validRoom(roomId)){
   const el=isAudience?$('#screen'):$('#main');
@@ -41,8 +60,14 @@ function connect(path,render){
   $('#connection').hidden=true;return async()=>{};
  }
  let timer;
- const tick=async()=>{await sync();if(!halt)timer=setTimeout(tick,document.hidden?4500:1100)};
- window.addEventListener('focus',sync);document.addEventListener('visibilitychange',()=>{if(!document.hidden){clearTimeout(timer);tick()}});
+ const tick=async()=>{
+  clearTimeout(timer);
+  await sync();
+  clearTimeout(timer);
+  if(!halt)timer=setTimeout(tick,document.hidden?4500:1100);
+ };
+ window.addEventListener('focus',tick);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
  tick();return sync;
 }
 
