@@ -7,6 +7,19 @@
   const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
   const qty = n => number(n).toLocaleString('en-IN') + ' <small>PTS</small>';
   const color = team => /^#[a-f0-9]{6}$/i.test(team?.color || '') ? team.color : '#f7d982';
+  // Keep the team's hue, only darkening colours that are too light for white text.
+  function teamFill(hex) {
+    const rgb = hex.slice(1).match(/../g).map(c => parseInt(c, 16));
+    const linear = x => (x/=255) <= .04045 ? x/12.92 : ((x+.055)/1.055)**2.4;
+    const readable = ([r,g,b]) => (.2126*linear(r)+.7152*linear(g)+.0722*linear(b)+.05)*4.7 <= 1.05;
+    if (readable(rgb)) return hex;
+    let dim = 0, bright = 1, best = [0,0,0];
+    for(let i=0;i<9;i++){
+      const f = (dim+bright)/2, shade = rgb.map(n => Math.round(n*f));
+      if(readable(shade)){dim=f;best=shade}else bright=f;
+    }
+    return '#'+best.map(c => c.toString(16).padStart(2,'0')).join('');
+  }
   const initials = name => String(name || '').trim().split(/\s+/).slice(0, 2).map(n => n[0] || '').join('');
   const crest = team => {
     const key = {t1:'bird',t2:'crown',t3:'dog',t4:'flame'}[team.id];
@@ -137,7 +150,7 @@
     teamLeaderId=leader?.id;
     roster=nextRoster;
     cards = teams.map(t => '<div class="airTeam'+(t.id===leader?.id?' ahead':'')+
-      (status==='sold' && t.id===leader?.id?' won':'')+'" style="--team:'+color(t)+'"><div class="airTeamBrand">'+
+      (status==='sold' && t.id===leader?.id?' won':'')+'" style="--team:'+color(t)+';--team-fill:'+teamFill(color(t))+'"><div class="airTeamBrand">'+
       (image(t.logo,'','emblem') || '<span class="emblem crest">'+crest(t)+'</span>')+'</div>'+
       '<b class="airTeamName">'+escape(t.name)+'</b><strong>'+qty(number(t.purse)-number(t.spent))+
       '</strong><small>Remaining purse · '+escape(t.count ?? 0)+'/'+escape(t.limit ?? '—')+' players</small></div>');
