@@ -92,3 +92,13 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 .airTape span { padding-left: .85cqw; }
 .saleSeal span { font-size: 1.8cqw; }
 .broadcast .airWarning { font-size: max(14px, 1vw); }
+
+/* Fill the entire team card; leave the court backdrop and team emblems alone. */
+.broadcast #screen .airTeams .airTeam {
+  background: var(--team-fill, #172238);
+  color: #fff;
+}
+.broadcast #screen .airTeams .airTeam > small { color: inherit; }
+.broadcast #screen .airTeams .airTeam:is(.ahead, .won) {
+  box-shadow: inset 0 0 0 max(2px, .15cqw) #fff;
+}
