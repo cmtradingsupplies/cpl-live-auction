@@ -71,3 +71,24 @@ dialog:has(.layoutChoices){width:min(800px,96vw)}.layoutChoices{grid-template-co
 @keyframes partyGlow{0%,9%,100%{opacity:0}27%,53%{opacity:1}}
 @keyframes partyFlight{0%{transform:translate(-2vw,-12vh) scale(.4);opacity:0}12%{opacity:.88}75%{opacity:.82}100%{transform:translate(var(--drift),28vh) rotate(var(--spin));opacity:0}}
 @media(prefers-reduced-motion:reduce){.saleParty i{display:none}}
+
+
+/* Projector typography: lift secondary text without changing the stage layout. */
+.airTop .brand span { font-size: 1.05cqw; }
+.airFlag { font-size: 1.4cqw; letter-spacing: .13em; }
+.airProfile .eyebrow,
+.airBid .eyebrow { font-size: 1.04em; letter-spacing: .09em; }
+.airRole { font-size: 1.43em; font-weight: 700; }
+.airStats { margin-block: .45em; padding-block: .4em; gap: .24em; }
+.airStats small { font-size: .92em; font-weight: 700; min-width: 5.8em; letter-spacing: .065em; color: #d1dceb; }
+.airBio { font-size: .98em; }
+.airBase { gap: .45em; padding-inline: .62em; }
+.airBase span { font-size: 1em; line-height: 1.12; letter-spacing: .04em; }
+.airBase small { font-size: .53em; }
+.airTeam .airTeamName { font-size: 1.5em; }
+.airTeam > small { font-size: 1em; color: #e3ebf8; }
+.airTape { font-size: 1.47cqw; gap: 1.25cqw; }
+.airTape > b { flex: none; letter-spacing: .065em; }
+.airTape span { padding-left: .85cqw; }
+.saleSeal span { font-size: 1.8cqw; }
+.broadcast .airWarning { font-size: max(14px, 1vw); }
