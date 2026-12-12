@@ -34,7 +34,7 @@
     const src = resolveMedia(path);
     return src ? '<img class="'+cls+'" src="'+escape(src)+'" alt="'+escape(name)+'">' : '';
   };
-  let lastRev = -Infinity, previousStatus, previousLot, animationLot, animationUntil = 0;
+  let lastRev = -Infinity, lastStateKey, previousStatus, previousLot, animationLot, animationUntil = 0;
   let roster=[], teamPage=0, teamLeaderId, pageTimer, cards=[];
   function drawTeams() {
     const panel=screen.querySelector('.airTeams');
@@ -98,6 +98,11 @@
       if (input.rev === lastRev) return; // A reconnect at the same revision keeps the last picture.
       lastRev = input.rev;
     }
+    // Some saved operator changes do not affect the broadcast. Keep the
+    // existing player photo, cards and celebration instead of repainting them.
+    const stateKey = JSON.stringify(state);
+    if(stateKey===lastStateKey)return;
+    lastStateKey=stateKey;
     const {player:p, round:r, lot} = state;
     const teams = Array.isArray(state.teams) ? state.teams : [];
     const teamBy = id => teams.find(t => t.id === id);
